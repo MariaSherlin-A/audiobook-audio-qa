@@ -25,7 +25,7 @@ from matplotlib.patches import Patch  # noqa: E402
 
 from aqa.config import load_config, load_reasons  # noqa: E402
 from aqa.detectors import load_audio, scan_audio, to_mono  # noqa: E402
-from aqa.report import issue_log_bytes  # noqa: E402
+from aqa.report import issue_log_bytes, report_only_types  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent
 SAMPLES = ROOT / "samples"
@@ -178,7 +178,9 @@ duration = y.shape[-1] / sr
 counts = {t: sum(i.type == t for i in issues) for t in COLORS}
 c1, c2, c3, c4 = st.columns(4)
 c1.metric("Duration", f"{int(duration // 60)}:{int(duration % 60):02d}")
-c2.metric("Silence", counts["Silence"])
+info_types = report_only_types(cfg)
+c2.metric("Silence (info)" if "Silence" in info_types else "Silence", counts["Silence"],
+          help="Listed for awareness, not counted as a defect (see config.yaml)." if info_types else None)
 c3.metric("Clipping", counts["Clipping"])
 c4.metric("Volume jumps", counts["Volume jump"])
 
@@ -197,12 +199,13 @@ else:
         "End": [r["end"] for r in rows],
         "Duration (s)": [r["duration_s"] for r in rows],
         "Severity": [r["severity"] for r in rows],
+        "Counts as defect": ["No (info)" if r["type"] in info_types else "Yes" for r in rows],
         "Measured": [f"{r['value']:g} {r['unit']}" for r in rows],
         "Detail": [r["detail"] for r in rows],
     })
     st.dataframe(table, hide_index=True, width="stretch")
 
-    excel = issue_log_bytes(issues, {name: duration})
+    excel = issue_log_bytes(issues, {name: duration}, cfg=cfg)
     st.download_button("Download Excel issue log", excel,
                        file_name=f"{Path(name).stem}_issue_log.xlsx",
                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
