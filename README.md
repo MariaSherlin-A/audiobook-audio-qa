@@ -6,6 +6,10 @@ to confirm by listening. A Streamlit app shows each flag on the waveform and pla
 
 **Live demo:** _pending deployment_
 
+**Held-out result:** on 12 new chapters (250 min, 12 readers not used during development), with
+thresholds frozen before scanning, **32 of 36 flags were confirmed by ear: 88.9% precision**
+(95% interval 74.7-95.6%).
+
 ![App overview: waveform with flagged regions, issue table and Excel download](docs/app_overview.png)
 
 ## Why audio QA matters for audiobooks
@@ -150,6 +154,40 @@ Computed from the same verdicts:
 The 75.0% was **tuned on the same 30 reviewed flags**, so it is an optimistic estimate, not a
 held-out result. Raising the volume-jump threshold was also considered and rejected: at 12.5 dB
 precision rises only to 68.8% while 8 of the 19 real issues are lost.
+
+### Held-out validation
+
+To check the tuned setup honestly, it was run on chapters it had never seen:
+
+* **Chosen before scanning, by a fixed rule:** three new chapters first, then every remaining
+  Vol. 004 chapter (catalogue order) whose reader was not already used, one per reader, excluding
+  any chapter scanned during development. The list was committed before the scan
+  ([`data/validation_sources.csv`](data/validation_sources.csv)).
+* **Thresholds frozen:** `config.yaml` and the detector code were not changed after the scan.
+* **Every flag reviewed** on headphones and marked Real or False:
+  [`reports/validation_log.xlsx`](reports/validation_log.xlsx).
+
+12 chapters, 12 readers, 250.4 minutes produced 36 defect flags (all volume jumps; no clipping) and
+7 silences on the Info sheet.
+
+| Severity | Flags | Real | Precision |
+|---|---:|---:|---:|
+| High | 4 | 4 | 100% |
+| Medium | 11 | 9 | 81.8% |
+| Low | 21 | 19 | 90.5% |
+| **All** | **36** | **32** | **88.9%** |
+
+* The 95% Wilson interval for 32 of 36 is **74.7-95.6%**, so the true rate is likely well above the
+  63.3% first-pass figure but the sample is still small.
+* Downward jumps were real 17 times out of 21, upward ones 15 out of 15.
+* No clipping occurred in the held-out chapters, so this measures the volume-jump detector only.
+* The same person reviewed both sets, so the verdicts share one listener's judgement.
+
+| Stage | Defect flags | Precision |
+|---|---:|---:|
+| First pass, all three detectors | 30 | 63.3% |
+| Silence report-only, same flags (tuned) | 24 | 75.0% |
+| **Held-out, 12 new chapters** | **36** | **88.9%** |
 
 ## Screenshots
 
