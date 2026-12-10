@@ -46,7 +46,6 @@ ISSUE_COLUMNS = [
     ("Unit", 9, "unit"),
     ("Detail", 58, "detail"),
     (VERDICT_HEADER, 16, None),
-    ("Notes", 40, None),
 ]
 
 
@@ -81,7 +80,6 @@ def _issues_sheet(ws, issues: list[Issue], titles: dict[str, str]) -> None:
             cell.alignment = Alignment(vertical="top", wrap_text=header_wraps(c))
         ws.cell(row=r, column=9).fill = SEVERITY_FILL[issue.severity]
         ws.cell(row=r, column=13).fill = REVIEW_FILL
-        ws.cell(row=r, column=14).fill = REVIEW_FILL
 
     for c, (_, width, _) in enumerate(ISSUE_COLUMNS, start=1):
         ws.column_dimensions[get_column_letter(c)].width = width
@@ -98,14 +96,14 @@ def _issues_sheet(ws, issues: list[Issue], titles: dict[str, str]) -> None:
     dv.add(f"M2:M{max(last, 2)}")
     ws.add_data_validation(dv)
     rng = f"M2:M{last}"
-    ws.conditional_formatting.add(rng, FormulaRule(formula=['$M2="Real"'],
+    ws.conditional_formatting.add(rng, FormulaRule(formula=['UPPER($M2&"")="REAL"'],
                                   fill=PatternFill("solid", fgColor="DCFCE7"), font=Font(color="166534", bold=True)))
-    ws.conditional_formatting.add(rng, FormulaRule(formula=['$M2="False"'],
+    ws.conditional_formatting.add(rng, FormulaRule(formula=['UPPER($M2&"")="FALSE"'],
                                   fill=PatternFill("solid", fgColor="FEE2E2"), font=Font(color="991B1B", bold=True)))
 
 
 def header_wraps(col: int) -> bool:
-    return ISSUE_COLUMNS[col - 1][0] in {"Detail", "Notes", "Title"}
+    return ISSUE_COLUMNS[col - 1][0] in {"Detail", "Title"}
 
 
 def _summary_sheet(ws, files: list[str], titles: dict[str, str], durations: dict[str, float], n: int) -> None:
@@ -182,8 +180,9 @@ def _precision_sheet(ws, n: int) -> None:
             ws.cell(row=i, column=5, value=f"=SUM(E5:E{i - 1})")
         else:
             ws.cell(row=i, column=2, value=f'=COUNTIF({T},"{t}")')
-            ws.cell(row=i, column=4, value=f'=COUNTIFS({T},"{t}",{V},"Real")')
-            ws.cell(row=i, column=5, value=f'=COUNTIFS({T},"{t}",{V},"False")')
+            # V&"" turns a logical FALSE (Excel's auto-conversion of typed "False") into text.
+            ws.cell(row=i, column=4, value=f'=SUMPRODUCT(({T}="{t}")*(UPPER({V}&"")="REAL"))')
+            ws.cell(row=i, column=5, value=f'=SUMPRODUCT(({T}="{t}")*(UPPER({V}&"")="FALSE"))')
         ws.cell(row=i, column=3, value=f"=D{i}+E{i}")
         ws.cell(row=i, column=6, value=f'=IF(C{i}=0,"not reviewed",D{i}/C{i})').number_format = "0.0%"
         ws.cell(row=i, column=7, value=f'=IF(B{i}=0,"",C{i}/B{i})').number_format = "0%"
