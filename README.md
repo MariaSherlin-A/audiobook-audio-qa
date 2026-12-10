@@ -36,7 +36,7 @@ The Excel log has three sheets, styled like a QA tracker (frozen header, filters
 
 | Sheet | Contents |
 |---|---|
-| **Issues** | One row per flag: ID, file, title, type, start/end (`hh:mm:ss.mmm`), duration, severity, measured value, detail, plus a **verdict (Real/False)** column with a drop-down and a Notes column for the reviewer |
+| **Issues** | One row per flag: ID, file, title, type, start/end (`hh:mm:ss.mmm`), duration, severity, measured value, detail, plus a **verdict (Real/False)** column with a drop-down for the reviewer |
 | **Summary** | Flags by type and file, flags per hour, and every threshold with its reason |
 | **Precision** | Live formulas: flags, reviewed, Real, False, precision and review coverage per type and overall |
 
@@ -108,10 +108,26 @@ event in *Dalyrimple Goes Wrong*. In the Vol. 050 chapters, peaks stay below -3 
 
 ### Precision from listening review
 
-Every flag was reviewed on headphones and marked Real or False in the issue log.
+All 30 flags were reviewed on headphones (no sampling) and marked Real or False in the issue log.
+The reviewed log is [`reports/issue_log.xlsx`](reports/issue_log.xlsx), and its Precision sheet
+recalculates from the verdict column.
 
-_Pending: the listening review is in progress. This section will report precision per type and
-overall from the verdicts in the log, with the number of flags reviewed._
+| Type | Flags | Real | False | Precision |
+|---|---:|---:|---:|---:|
+| Silence | 6 | 1 | 5 | 16.7% |
+| Clipping | 1 | 1 | 0 | 100% (one event, too few to generalise) |
+| Volume jump | 23 | 17 | 6 | 73.9% |
+| **Overall** | **30** | **19** | **11** | **63.3%** |
+
+What the review showed:
+
+* **Severity ranks volume jumps well.** All 9 Medium and High volume jumps (13 dB or more) were
+  real; Low ones (10-13 dB) were real 8 times out of 14 (57%). A reviewer short on time can start
+  with Medium and High.
+* **Long silence is the weakest detector (1 of 6).** Every flagged gap is between 3.0 and 5.1 s,
+  and in narration most of those are deliberate pauses. A fixed duration threshold cannot tell a
+  scene break from dead air; it needs the context the listener has.
+* **Upward and downward jumps** were real at similar rates (10 of 14 up, 7 of 9 down).
 
 ## Screenshots
 
@@ -153,7 +169,8 @@ docs/                screenshots
 ## Limitations
 
 * **Intentional pauses look like dead air.** A dramatic pause or a scene break over 3 s is flagged
-  the same as a dropout. That is why every flag gets a human verdict.
+  the same as a dropout. In the review, 5 of the 6 silence flags were not defects. That is why every
+  flag gets a human verdict.
 * **Emphasis looks like a volume jump.** A shouted line, a whisper, or a character voice can move
   the level by more than 10 dB on purpose.
 * **Borderline jumps depend on window alignment.** Volume is measured in fixed 400 ms windows. A
