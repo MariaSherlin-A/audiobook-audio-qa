@@ -39,7 +39,7 @@ st.markdown(
       .block-container {padding-top: 2rem; max-width: 1200px;}
       div[data-testid="stMetricValue"] {font-size: 1.6rem;}
       .flag-head {font-weight: 600; margin-bottom: 0.1rem;}
-      .flag-meta {color: #6B7280; font-size: 0.85rem;}
+      .flag-meta {color: #6B7280; font-size: 0.85rem; margin-bottom: 0.9rem;}
     </style>
     """,
     unsafe_allow_html=True,
@@ -128,10 +128,8 @@ with st.sidebar:
     source = st.radio("Source", ["Sample excerpt", "Upload a file"], label_visibility="collapsed")
     catalog = sample_catalog()
     if source == "Sample excerpt":
-        choice = st.selectbox(
-            "Sample excerpt", list(catalog),
-            format_func=lambda f: f"{catalog[f]['story']} (read by {catalog[f]['reader']})",
-        )
+        labels = {f"{m['story']} (read by {m['reader']})": f for f, m in catalog.items()}
+        choice = labels[st.selectbox("Sample excerpt", list(labels))]
         name, data, suffix = choice, (SAMPLES / choice).read_bytes(), ".flac"
         meta = catalog[choice]
         st.caption(f"{meta['story']} by {meta['author']}, read by {meta['reader']}. "
