@@ -29,7 +29,8 @@ python -m aqa scan data/audio --out reports/issue_log.xlsx
 dalyrimple_goes_wrong_fitzgerald_wsc_64kb.mp3            40.1 min  Silence: 2  Clipping: 1  Volume jump: 3
 lost_sanjak_saki_db_64kb.mp3                             17.5 min  Silence: 0  Clipping: 0  Volume jump: 4
 ...
-8 files, 137.1 min, 30 flags: Silence 6, Clipping 1, Volume jump 23
+8 files, 137.1 min, 24 defect flags: Clipping 1, Volume jump 23
+Report-only (Info sheet): Silence 6
 ```
 
 The Excel log has three sheets, styled like a QA tracker (frozen header, filters, severity colours):
@@ -37,7 +38,8 @@ The Excel log has three sheets, styled like a QA tracker (frozen header, filters
 | Sheet | Contents |
 |---|---|
 | **Issues** | One row per flag: ID, file, title, type, start/end (`hh:mm:ss.mmm`), duration, severity, measured value, detail, plus a **verdict (Real/False)** column with a drop-down for the reviewer |
-| **Summary** | Flags by type and file, flags per hour, and every threshold with its reason |
+| **Info** | Long silences, listed for awareness but not counted as defects (see below) |
+| **Summary** | Flags by type and file, defects per hour, and every threshold with its reason |
 | **Precision** | Live formulas: flags, reviewed, Real, False, precision and review coverage per type and overall |
 
 Two helper commands support the listening review:
@@ -60,6 +62,11 @@ Summary sheet of every log. Audio is analysed at its native sample rate.
 * Silence before the first word and after the last word is **ignored**, because publishing specs ask
   for that padding.
 * Severity: 3-5 s Low, 5-8 s Medium, 8 s or more High.
+* **Report-only.** Silences go to the Info sheet and are not counted as defects
+  (`silence.report_only` in `config.yaml`). The listening review showed why: 5 of 6 silence flags were
+  deliberate pauses, and duration did not separate them. The one real gap was *less* unusual for its
+  reader (1.4x their 95th-percentile pause) than the deliberate ones (1.8-2.9x), so a
+  reader-relative threshold would have dropped the real one first.
 
 ### Clipping
 * Looks for **runs of 3 or more consecutive samples with |x| >= 0.99**. A single sample at the
@@ -110,7 +117,8 @@ event in *Dalyrimple Goes Wrong*. In the Vol. 050 chapters, peaks stay below -3 
 
 All 30 flags were reviewed on headphones (no sampling) and marked Real or False in the issue log.
 The reviewed log is [`reports/issue_log.xlsx`](reports/issue_log.xlsx), and its Precision sheet
-recalculates from the verdict column.
+recalculates from the verdict column. It was produced before silence became report-only, so its
+Issues sheet still includes the six silence flags.
 
 | Type | Flags | Real | False | Precision |
 |---|---:|---:|---:|---:|
@@ -128,6 +136,20 @@ What the review showed:
   and in narration most of those are deliberate pauses. A fixed duration threshold cannot tell a
   scene break from dead air; it needs the context the listener has.
 * **Upward and downward jumps** were real at similar rates (10 of 14 up, 7 of 9 down).
+
+### After the review: silence made report-only
+
+The review showed silence was the main source of false flags, so it was moved to report-only.
+Computed from the same verdicts:
+
+| Setup | Defect flags | Real | Precision | Real issues no longer counted |
+|---|---:|---:|---:|---:|
+| As reviewed (all three detectors) | 30 | 19 | 63.3% | 0 |
+| Silence report-only | 24 | 18 | **75.0%** | 1 (still listed on the Info sheet) |
+
+The 75.0% was **tuned on the same 30 reviewed flags**, so it is an optimistic estimate, not a
+held-out result. Raising the volume-jump threshold was also considered and rejected: at 12.5 dB
+precision rises only to 68.8% while 8 of the 19 real issues are lost.
 
 ## Screenshots
 
