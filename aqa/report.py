@@ -58,16 +58,24 @@ def _header(ws, row: int, headers: list[str]) -> None:
         cell.border = BORDER
 
 
-def _issues_sheet(ws, issues: list[Issue], titles: dict[str, str]) -> None:
-    ws.title = "Issues"
-    _header(ws, 1, [c[0] for c in ISSUE_COLUMNS])
+def report_only_types(cfg: dict | None = None) -> set[str]:
+    """Types listed for awareness on the Info sheet but not counted as defects."""
+    cfg = cfg or load_config()
+    return {"Silence"} if cfg["silence"].get("report_only") else set()
+
+
+def _issues_sheet(ws, issues: list[Issue], titles: dict[str, str],
+                  title: str = "Issues", prefix: str = "AQA", verdict: bool = True) -> None:
+    columns = ISSUE_COLUMNS if verdict else ISSUE_COLUMNS[:-1]
+    ws.title = title
+    _header(ws, 1, [c[0] for c in columns])
     ws.row_dimensions[1].height = 32
     for r, issue in enumerate(issues, start=2):
         row = issue.as_row()
         values = []
-        for header, _, key in ISSUE_COLUMNS:
+        for header, _, key in columns:
             if header == "ID":
-                values.append(f"AQA-{r - 1:03d}")
+                values.append(f"{prefix}-{r - 1:03d}")
             elif header == "Title":
                 values.append(titles.get(issue.file, ""))
             elif key is None:
@@ -79,16 +87,19 @@ def _issues_sheet(ws, issues: list[Issue], titles: dict[str, str]) -> None:
             cell.border = BORDER
             cell.alignment = Alignment(vertical="top", wrap_text=header_wraps(c))
         ws.cell(row=r, column=9).fill = SEVERITY_FILL[issue.severity]
-        ws.cell(row=r, column=13).fill = REVIEW_FILL
+        if verdict:
+            ws.cell(row=r, column=13).fill = REVIEW_FILL
 
-    for c, (_, width, _) in enumerate(ISSUE_COLUMNS, start=1):
+    for c, (_, width, _) in enumerate(columns, start=1):
         ws.column_dimensions[get_column_letter(c)].width = width
     last = max(len(issues) + 1, 2)
     ws.freeze_panes = "B2"
-    ws.auto_filter.ref = f"A1:{get_column_letter(len(ISSUE_COLUMNS))}{last}"
+    ws.auto_filter.ref = f"A1:{get_column_letter(len(columns))}{last}"
     for col in "GHJ":
         for r in range(2, last + 1):
             ws[f"{col}{r}"].number_format = "0.00" if col != "J" else "0.0"
+    if not verdict:
+        return
 
     dv = DataValidation(type="list", formula1='"Real,False"', allow_blank=True,
                         showErrorMessage=True, errorTitle="Real or False",
@@ -106,24 +117,28 @@ def header_wraps(col: int) -> bool:
     return ISSUE_COLUMNS[col - 1][0] in {"Detail", "Title"}
 
 
-def _summary_sheet(ws, files: list[str], titles: dict[str, str], durations: dict[str, float], n: int) -> None:
+def _summary_sheet(ws, files: list[str], titles: dict[str, str], durations: dict[str, float],
+                   counts: dict[str, int], info_types: set[str]) -> None:
     ws["A1"] = "Audiobook audio QA: summary"
     ws["A1"].font = Font(bold=True, size=14)
     ws["A2"] = f"Scan date {date.today().isoformat()} | {len(files)} files | " \
                f"{sum(durations.values()) / 60:.1f} min of audio | counts update from the Issues sheet"
     ws["A2"].font = Font(color="6B7280")
 
-    headers = ["File", "Title", "Duration (min)", *TYPES, "Total flags", "Flags per hour"]
+    headers = ["File", "Title", "Duration (min)",
+               *[f"{t} (info)" if t in info_types else t for t in TYPES], "Defect flags", "Defects per hour"]
     _header(ws, 4, headers)
-    last = max(n + 1, 2)
     for i, f in enumerate(files, start=5):
         ws.cell(row=i, column=1, value=f)
         ws.cell(row=i, column=2, value=titles.get(f, ""))
         ws.cell(row=i, column=3, value=round(durations.get(f, 0) / 60, 2)).number_format = "0.0"
         for j, t in enumerate(TYPES, start=4):
+            sheet = "Info" if t in info_types else "Issues"
+            last = max(counts[sheet] + 1, 2)
             ws.cell(row=i, column=j,
-                    value=f'=COUNTIFS(Issues!$B$2:$B${last},$A{i},Issues!$D$2:$D${last},"{t}")')
-        ws.cell(row=i, column=7, value=f"=SUM(D{i}:F{i})")
+                    value=f'=COUNTIFS({sheet}!$B$2:$B${last},$A{i},{sheet}!$D$2:$D${last},"{t}")')
+        defect_cells = [f"{get_column_letter(j)}{i}" for j, t in enumerate(TYPES, start=4) if t not in info_types]
+        ws.cell(row=i, column=7, value=f"=SUM({','.join(defect_cells)})")
         ws.cell(row=i, column=8, value=f'=IF(C{i}=0,"",G{i}/(C{i}/60))').number_format = "0.0"
     tot = 5 + len(files)
     ws.cell(row=tot, column=1, value="Total")
@@ -163,16 +178,20 @@ def _summary_sheet(ws, files: list[str], titles: dict[str, str], durations: dict
     ws.auto_filter.ref = f"A4:H{tot - 1}"
 
 
-def _precision_sheet(ws, n: int) -> None:
+def _precision_sheet(ws, n: int, types: list[str], info_types: set[str]) -> None:
     ws["A1"] = "Precision from listening review"
     ws["A1"].font = Font(bold=True, size=14)
     ws["A2"] = ("Precision = Real / (Real + False). Only rows with a verdict count. "
                 "Coverage shows how many flags have been reviewed so far.")
     ws["A2"].font = Font(color="6B7280")
+    if info_types:
+        ws["A3"] = (f"{', '.join(sorted(info_types))} is report-only (Info sheet) and is not counted "
+                    "as a defect here.")
+        ws["A3"].font = Font(color="6B7280", italic=True)
     _header(ws, 4, ["Type", "Flags", "Reviewed", "Real", "False", "Precision", "Review coverage"])
     last = max(n + 1, 2)
     T, V = f"Issues!$D$2:$D${last}", f"Issues!$M$2:$M${last}"
-    for i, t in enumerate([*TYPES, "Overall"], start=5):
+    for i, t in enumerate([*types, "Overall"], start=5):
         ws.cell(row=i, column=1, value=t)
         if t == "Overall":
             ws.cell(row=i, column=2, value=f"=SUM(B5:B{i - 1})")
@@ -197,26 +216,34 @@ def _precision_sheet(ws, n: int) -> None:
 
 
 def build_workbook(issues: list[Issue], durations: dict[str, float],
-                   titles: dict[str, str] | None = None) -> Workbook:
+                   titles: dict[str, str] | None = None, cfg: dict | None = None) -> Workbook:
+    """Defects go to Issues (with the verdict column); report-only types go to Info."""
     titles = titles or {}
+    info_types = report_only_types(cfg)
+    defects = [i for i in issues if i.type not in info_types]
+    info = [i for i in issues if i.type in info_types]
     wb = Workbook()
-    _issues_sheet(wb.active, issues, titles)
+    _issues_sheet(wb.active, defects, titles)
+    if info_types:
+        _issues_sheet(wb.create_sheet("Info"), info, titles, title="Info", prefix="INFO", verdict=False)
     files = sorted(durations)
-    _summary_sheet(wb.create_sheet("Summary"), files, titles, durations, len(issues))
-    _precision_sheet(wb.create_sheet("Precision"), len(issues))
+    _summary_sheet(wb.create_sheet("Summary"), files, titles, durations,
+                   {"Issues": len(defects), "Info": len(info)}, info_types)
+    _precision_sheet(wb.create_sheet("Precision"), len(defects),
+                     [t for t in TYPES if t not in info_types], info_types)
     return wb
 
 
-def write_issue_log(issues, durations, out: str | Path, titles=None) -> Path:
+def write_issue_log(issues, durations, out: str | Path, titles=None, cfg=None) -> Path:
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    build_workbook(issues, durations, titles).save(out)
+    build_workbook(issues, durations, titles, cfg).save(out)
     return out
 
 
-def issue_log_bytes(issues, durations, titles=None) -> bytes:
+def issue_log_bytes(issues, durations, titles=None, cfg=None) -> bytes:
     buf = BytesIO()
-    build_workbook(issues, durations, titles).save(buf)
+    build_workbook(issues, durations, titles, cfg).save(buf)
     return buf.getvalue()
 
 
@@ -229,7 +256,7 @@ def read_verdicts(path: str | Path) -> pd.DataFrame:
 def precision_table(df: pd.DataFrame) -> pd.DataFrame:
     """Precision per type from the verdict column (computed in Python, matches the sheet)."""
     rows = []
-    for t in [*TYPES, "Overall"]:
+    for t in [*[t for t in TYPES if t in set(df["Type"])], "Overall"]:
         part = df if t == "Overall" else df[df["Type"] == t]
         verdict = part[VERDICT_HEADER]
         real, false = int((verdict == "Real").sum()), int((verdict == "False").sum())

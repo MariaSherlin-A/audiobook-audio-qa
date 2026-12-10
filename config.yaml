@@ -26,6 +26,13 @@ silence:
     Silence before the first word and after the last word is padding that
     publishing specs ask for (for example 0.5-1 s head, 1-5 s tail), so it is
     not a defect.
+  report_only: true
+  report_only_reason: >
+    Long gaps are listed on the Info sheet for awareness but are not counted as
+    defects. In the listening review of 8 chapters, 5 of the 6 silence flags (3.0-5.1 s)
+    were deliberate pauses, not dead air. Duration alone cannot tell them apart:
+    the one real gap was not unusually long for its reader. Set to false to treat
+    silences as defects again.
   severity_s:
     medium: 5.0
     high: 8.0

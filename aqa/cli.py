@@ -18,7 +18,7 @@ import soundfile as sf
 
 from aqa.config import load_config
 from aqa.detectors import load_audio, scan_file
-from aqa.report import TYPES, precision_table, read_verdicts, write_issue_log
+from aqa.report import TYPES, precision_table, read_verdicts, report_only_types, write_issue_log
 
 AUDIO_EXT = {".mp3", ".wav", ".flac", ".ogg", ".m4a"}
 
@@ -54,10 +54,14 @@ def cmd_scan(args) -> int:
         counts = Counter(i.type for i in found)
         print(f"{f.name:55s} {seconds / 60:5.1f} min  " +
               "  ".join(f"{t}: {counts.get(t, 0)}" for t in TYPES))
-    out = write_issue_log(issues, durations, args.out, _titles(Path(args.sources)))
+    out = write_issue_log(issues, durations, args.out, _titles(Path(args.sources)), cfg)
     total = Counter(i.type for i in issues)
-    print(f"\n{len(files)} files, {sum(durations.values()) / 60:.1f} min, {len(issues)} flags: " +
-          ", ".join(f"{t} {total.get(t, 0)}" for t in TYPES))
+    info = report_only_types(cfg)
+    defects = sum(n for t, n in total.items() if t not in info)
+    print(f"\n{len(files)} files, {sum(durations.values()) / 60:.1f} min, {defects} defect flags: " +
+          ", ".join(f"{t} {total.get(t, 0)}" for t in TYPES if t not in info))
+    if info:
+        print("Report-only (Info sheet): " + ", ".join(f"{t} {total.get(t, 0)}" for t in sorted(info)))
     print(f"Issue log written to {out}")
     return 0
 
