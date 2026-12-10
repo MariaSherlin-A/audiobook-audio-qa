@@ -1,0 +1,95 @@
+# Detector thresholds for the audiobook audio QA scan.
+# Every value has a `reason` so a reviewer can see why it was chosen
+# and tune it without reading the code.
+
+analysis:
+  frame_s: 0.05
+  frame_s_reason: >
+    50 ms RMS frames are short enough to place the start and end of a gap
+    to within a few hundredths of a second, and long enough to average out
+    single waveform cycles of a speaking voice.
+
+silence:
+  threshold_dbfs: -45.0
+  threshold_dbfs_reason: >
+    Narration usually sits around -30 to -18 dBFS RMS, while the room tone of a
+    home studio sits around -65 to -50 dBFS. Anything quieter than -45 dBFS for
+    a whole frame contains no voice, but noisy recordings are not counted as
+    "talking" just because of hiss.
+  min_duration_s: 3.0
+  min_duration_s_reason: >
+    Sentence pauses are about 0.3-1 s and paragraph or scene breaks about
+    1.5-2.5 s. A gap of 3 s or longer sounds to a listener like dead air or a
+    missing edit, so it is worth a human check.
+  ignore_lead_in_out: true
+  ignore_lead_in_out_reason: >
+    Silence before the first word and after the last word is padding that
+    publishing specs ask for (for example 0.5-1 s head, 1-5 s tail), so it is
+    not a defect.
+  severity_s:
+    medium: 5.0
+    high: 8.0
+  severity_s_reason: >
+    3-5 s may be a long dramatic pause (low). 5-8 s is unusual in narration
+    (medium). 8 s or more is almost always a dropout or an unedited gap (high).
+
+clipping:
+  amplitude: 0.99
+  amplitude_reason: >
+    Samples at 99% of full scale or above are at the converter's ceiling. Decoded
+    MP3 can overshoot slightly, so this level catches flat tops without needing an
+    exact 1.0.
+  min_run_samples: 3
+  min_run_samples_reason: >
+    A single sample can touch the ceiling on a clean peak. Three or more in a row
+    is a flattened wave top, which is what distortion sounds like.
+  merge_gap_s: 0.25
+  merge_gap_s_reason: >
+    Clipping on one loud word produces many short runs a few milliseconds apart.
+    Runs closer than 250 ms are merged into one issue so the log has one row per
+    audible event, not one row per waveform cycle.
+  severity_samples:
+    medium: 20
+    high: 100
+  severity_samples_reason: >
+    A few clipped samples may not be audible (low). 20 or more is usually heard
+    as crackle (medium). 100 or more is plain distortion (high).
+
+volume_jump:
+  window_s: 0.4
+  window_s_reason: >
+    400 ms is about one or two syllables. That is long enough to smooth out
+    the natural loudness of each syllable, and short enough to catch a level step
+    at an edit or punch-in.
+  context_s: 3.2
+  context_s_reason: >
+    Each window is compared with the median level of the voiced windows in the
+    previous 3.2 s (8 windows), not with just one neighbour. On these chapters,
+    neighbouring windows of normal speech differ by about 5-6 dB (standard deviation),
+    because one window can hold a stressed vowel and the next a soft consonant.
+    The median of the last few seconds is the reader's current speaking level.
+  threshold_db: 10.0
+  threshold_db_reason: >
+    A window more than 10 dB above or below the reader's current level is the
+    size of a gain change, a mic-distance change, a badly matched punch-in or a
+    sudden loud noise. On the sample chapters, 8 dB flagged 74 places, mostly
+    normal emphasis. 10 dB flagged 16.
+  min_hold_windows: 2
+  min_hold_windows_reason: >
+    The change must last for at least 2 neighbouring windows (800 ms). A single
+    stressed word passes; a level change that stays (a new take at a different
+    gain, a shout, a bang) is flagged.
+  voiced_floor_dbfs: -40.0
+  voiced_floor_dbfs_reason: >
+    Only windows louder than -40 dBFS count as voice. Otherwise every word that
+    starts after a pause would look like a "jump" from silence.
+  merge_gap_s: 1.0
+  merge_gap_s_reason: >
+    Jumps closer than 1 s are one event (for example, up and back down on one
+    shouted word), so they are logged once.
+  severity_db:
+    medium: 13.0
+    high: 16.0
+  severity_db_reason: >
+    10-13 dB is noticeable (low), 13-16 dB is jarring (medium), and 16 dB or more
+    makes a listener reach for the volume control (high).

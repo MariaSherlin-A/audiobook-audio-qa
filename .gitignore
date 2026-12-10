@@ -1,0 +1,14 @@
+# Full chapters stay local (public domain, but large). Re-download: python scripts/fetch_audio.py
+data/audio/
+# Generated outputs
+reports/clips/
+reports/*.tmp.xlsx
+~$*.xlsx
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+.streamlit/secrets.toml
+.DS_Store
+Thumbs.db
