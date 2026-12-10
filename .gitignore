@@ -1,7 +1,9 @@
 # Full chapters stay local (public domain, but large). Re-download: python scripts/fetch_audio.py
 data/audio/
+data/validation_audio/
 # Generated outputs
 reports/clips/
+reports/validation_clips/
 reports/*.tmp.xlsx
 ~$*.xlsx
 __pycache__/
