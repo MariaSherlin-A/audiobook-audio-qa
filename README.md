@@ -4,7 +4,7 @@ Scans narrated audio for three common production defects: **long silences**, **c
 and **sudden volume jumps**. Each candidate goes into a timestamped Excel issue log for a human
 to confirm by listening. A Streamlit app shows each flag on the waveform and plays it back.
 
-**Live demo:** _pending deployment_
+**Live demo:** [https://audiobook-audio-app-jk6ofnuxtjsmtcgc4z2vqe.streamlit.app/](https://audiobook-audio-app-jk6ofnuxtjsmtcgc4z2vqe.streamlit.app/) (Streamlit Community Cloud; pick a sample excerpt or upload a chapter)
 
 **Held-out result:** on 12 new chapters (250 min, 12 readers not used during development), with
 thresholds frozen before scanning, **32 of 36 flags were confirmed by ear: 88.9% precision**
